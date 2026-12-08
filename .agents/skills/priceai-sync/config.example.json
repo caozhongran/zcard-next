@@ -1,0 +1,289 @@
+{
+  "products": {
+    "ChatGPT Plus 月卡代充（自助免密码）": {
+      "category_slug": "chatgpt-plus-recharge",
+      "priceai_keywords": [
+        "ChatGPT Plus"
+      ],
+      "include_keywords": [
+        "月卡|30天|一月|一个月",
+        "自助|免密",
+        "质保"
+      ],
+      "exclude_keywords": [
+        "日抛",
+        "无质保",
+        "不质保",
+        "不含质保",
+        "没有质保",
+        "试用",
+        "共享",
+        "成品号"
+      ],
+      "preferred_merchants": [
+        "AI奥特曼",
+        "AI咕咕嘎嘎",
+        "小北AI",
+        "chiyu",
+        "小小杂货铺"
+      ],
+      "allowed_sources": [
+        "16688",
+        "链动小铺"
+      ],
+      "markup_rate": 0.1,
+      "markup_fixed_cents": 500,
+      "min_profit_cents": 1000,
+      "spike_threshold_rate": 0.4,
+      "round_to_yuan": true
+    },
+    "ChatGPT Team 独享席位（1个月·长效质保）": {
+      "category_slug": "chatgpt-team-business",
+      "priceai_keywords": [
+        "ChatGPT",
+        "Team|Business"
+      ],
+      "include_keywords": [
+        "独享",
+        "席位",
+        "1个月|一个月|月卡|30天",
+        "长效质保|长期质保|全程质保|30天质保|质保30天"
+      ],
+      "exclude_keywords": [
+        "日抛",
+        "无质保",
+        "不质保",
+        "不含质保",
+        "没有质保",
+        "试用",
+        "K12",
+        "资格",
+        "母号",
+        "轮转",
+        "拼车",
+        "共享"
+      ],
+      "preferred_merchants": [
+        "AI奥特曼",
+        "AI咕咕嘎嘎",
+        "小北AI",
+        "chiyu",
+        "小小杂货铺"
+      ],
+      "allowed_sources": [
+        "16688",
+        "链动小铺"
+      ],
+      "markup_rate": 0.1,
+      "markup_fixed_cents": 300,
+      "min_profit_cents": 500,
+      "spike_threshold_rate": 0.4,
+      "round_to_yuan": true
+    },
+    "ChatGPT Pro 200刀档 (20x) 正价代充": {
+      "category_slug": "chatgpt-pro-20x",
+      "priceai_keywords": [
+        "ChatGPT Pro",
+        "200刀"
+      ],
+      "include_keywords": [
+        "200刀|20x|$200",
+        "正价|官方",
+        "代充|直充|充值",
+        "质保"
+      ],
+      "exclude_keywords": [
+        "日抛",
+        "无质保",
+        "不质保",
+        "不含质保",
+        "没有质保",
+        "试用",
+        "成品号",
+        "共享",
+        "资格",
+        "升级差价"
+      ],
+      "preferred_merchants": [
+        "AI奥特曼",
+        "AI咕咕嘎嘎",
+        "小北AI",
+        "chiyu",
+        "小小杂货铺"
+      ],
+      "allowed_sources": [
+        "16688",
+        "链动小铺"
+      ],
+      "markup_rate": 0.1,
+      "markup_fixed_cents": 1500,
+      "min_profit_cents": 3000,
+      "spike_threshold_rate": 0.4,
+      "round_to_yuan": true
+    },
+    "Claude Pro 月卡正价代充（正规渠道）": {
+      "category_slug": "claude-pro-month",
+      "priceai_keywords": [
+        "Claude Pro"
+      ],
+      "include_keywords": [
+        "月卡|30天|一个月",
+        "正价|正规|官方",
+        "代充|直充|充值",
+        "质保"
+      ],
+      "exclude_keywords": [
+        "日抛",
+        "无质保",
+        "不质保",
+        "不含质保",
+        "没有质保",
+        "试用",
+        "KYC",
+        "Persona",
+        "成品号",
+        "共享",
+        "询价"
+      ],
+      "preferred_merchants": [
+        "AI奥特曼",
+        "AI咕咕嘎嘎",
+        "小北AI",
+        "chiyu",
+        "小小杂货铺"
+      ],
+      "allowed_sources": [
+        "16688",
+        "链动小铺"
+      ],
+      "markup_rate": 0.1,
+      "markup_fixed_cents": 500,
+      "min_profit_cents": 1000,
+      "spike_threshold_rate": 0.4,
+      "round_to_yuan": true
+    },
+    "Claude Persona KYC 实名认证代过": {
+      "category_slug": "claude-kyc-verification",
+      "priceai_keywords": [
+        "Claude",
+        "KYC"
+      ],
+      "include_keywords": [
+        "Persona",
+        "KYC",
+        "代过|认证|验证|通关"
+      ],
+      "exclude_keywords": [
+        "日抛",
+        "无质保",
+        "不质保",
+        "不含质保",
+        "没有质保",
+        "试用",
+        "资格号",
+        "成品号",
+        "0刀卡",
+        "订阅卡",
+        "询价",
+        "咨询再下单"
+      ],
+      "preferred_merchants": [
+        "AI奥特曼",
+        "AI咕咕嘎嘎",
+        "小北AI",
+        "chiyu",
+        "小小杂货铺"
+      ],
+      "allowed_sources": [
+        "16688",
+        "链动小铺"
+      ],
+      "markup_rate": 0.1,
+      "markup_fixed_cents": 300,
+      "min_profit_cents": 500,
+      "spike_threshold_rate": 0.4,
+      "round_to_yuan": true
+    },
+    "Gemini Pro (Google AI Pro) 30天质保代充": {
+      "category_slug": "gemini-pro-recharge",
+      "priceai_keywords": [
+        "Gemini Pro"
+      ],
+      "include_keywords": [
+        "30天质保|质保30天|质保订阅30天|质保一个月|全程质保",
+        "代充|直充|充值"
+      ],
+      "exclude_keywords": [
+        "日抛",
+        "无质保",
+        "不质保",
+        "不含质保",
+        "没有质保",
+        "试用",
+        "成品号",
+        "共享",
+        "会掉订阅",
+        "随机订阅",
+        "资格"
+      ],
+      "preferred_merchants": [
+        "AI奥特曼",
+        "AI咕咕嘎嘎",
+        "小北AI",
+        "chiyu",
+        "小小杂货铺"
+      ],
+      "allowed_sources": [
+        "16688",
+        "链动小铺"
+      ],
+      "markup_rate": 0.1,
+      "markup_fixed_cents": 400,
+      "min_profit_cents": 800,
+      "spike_threshold_rate": 0.4,
+      "round_to_yuan": true
+    },
+    "Google AI Ultra 20x 家庭组席位（超高性价比）": {
+      "category_slug": "gemini-ultra",
+      "priceai_keywords": [
+        "Google AI Ultra",
+        "20x"
+      ],
+      "include_keywords": [
+        "20x",
+        "家庭组",
+        "席位|车位",
+        "质保"
+      ],
+      "exclude_keywords": [
+        "日抛",
+        "无质保",
+        "不质保",
+        "不含质保",
+        "没有质保",
+        "试用",
+        "5x",
+        "成品号",
+        "验证服务",
+        "资格",
+        "代过"
+      ],
+      "preferred_merchants": [
+        "AI奥特曼",
+        "AI咕咕嘎嘎",
+        "小北AI",
+        "chiyu",
+        "小小杂货铺"
+      ],
+      "allowed_sources": [
+        "16688",
+        "链动小铺"
+      ],
+      "markup_rate": 0.1,
+      "markup_fixed_cents": 500,
+      "min_profit_cents": 1000,
+      "spike_threshold_rate": 0.4,
+      "round_to_yuan": true
+    }
+  }
+}

@@ -2,6 +2,8 @@
 **
 !deploy/
 !deploy/Dockerfile
+!deploy/prebuilt-web
+!deploy/prebuilt-web/**
 !server/
 !server/**
 !admin/

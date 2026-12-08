@@ -48,3 +48,4 @@ __pycache__/
 
 # Standalone storefront theme builds
 storefront/dist-theme/
+deploy/prebuilt-web/

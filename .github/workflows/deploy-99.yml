@@ -1,0 +1,89 @@
+name: Deploy to 99-Server
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    env:
+      SSH_OPTS: "-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22 & pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: corepack enable
+
+      - name: Build Storefront
+        working-directory: storefront
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Build Admin
+        working-directory: admin
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Set up Go 1.26
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache-dependency-path: server/go.sum
+
+      - name: Build zcard Linux binary
+        working-directory: server
+        run: |
+          VERSION="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("CHANGELOG.json","utf8"))[0].version)')"
+          rm -rf web/storefront web/admin
+          mkdir -p web/storefront web/admin
+          cp -r ../storefront/dist/. web/storefront/
+          cp -r ../admin/dist/. web/admin/
+          MARKET_LDFLAGS=""
+          if [ -f configs/official-market-profile.json ]; then
+            MARKET_LDFLAGS="$(ZCARD_MARKET_PROFILE=configs/official-market-profile.json CGO_ENABLED=0 go run ./tools/official-market -print-ldflags)"
+          fi
+          mkdir -p ../deploy/bin
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -tags fullstack \
+            -ldflags "-s -w -X main.Version=${VERSION} ${MARKET_LDFLAGS}" \
+            -o ../deploy/bin/zcard ./cmd/zcard
+          ls -lh ../deploy/bin/zcard
+
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.DEPLOY_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Sync Compose Files and Binary to 99-Server
+        run: |
+          ssh -i ~/.ssh/deploy_key $SSH_OPTS ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} \
+            "mkdir -p ~/zcard-next/deploy/bin"
+          rsync -avz \
+            -e "ssh -i ~/.ssh/deploy_key $SSH_OPTS" \
+            .dockerignore \
+            ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:~/zcard-next/.dockerignore
+          rsync -avz \
+            -e "ssh -i ~/.ssh/deploy_key $SSH_OPTS" \
+            deploy/Dockerfile.99-server deploy/docker-compose.99-server.yml \
+            ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:~/zcard-next/deploy/
+          rsync -avz \
+            -e "ssh -i ~/.ssh/deploy_key $SSH_OPTS" \
+            deploy/bin/zcard \
+            ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:~/zcard-next/deploy/bin/zcard
+
+      - name: Build Runtime Image and Restart Container
+        run: |
+          ssh -i ~/.ssh/deploy_key $SSH_OPTS ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} "
+            cd ~/zcard-next &&
+            docker compose --env-file .env -f deploy/docker-compose.99-server.yml up -d --build &&
+            docker compose --env-file .env -f deploy/docker-compose.99-server.yml ps
+          "

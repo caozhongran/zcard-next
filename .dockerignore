@@ -2,8 +2,8 @@
 **
 !deploy/
 !deploy/Dockerfile
-!deploy/prebuilt-web
-!deploy/prebuilt-web/**
+!deploy/bin
+!deploy/bin/zcard
 !server/
 !server/**
 !admin/

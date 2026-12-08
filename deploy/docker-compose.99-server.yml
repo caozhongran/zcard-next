@@ -19,6 +19,7 @@ services:
     networks:
       - mobile-manage_mobile-manage
       - xianyu-infra_default
+      - proxy-stack_sub2api-network
 
 volumes:
   zcard-99-data:
@@ -27,4 +28,6 @@ networks:
   mobile-manage_mobile-manage:
     external: true
   xianyu-infra_default:
+    external: true
+  proxy-stack_sub2api-network:
     external: true

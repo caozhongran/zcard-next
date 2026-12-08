@@ -3,8 +3,8 @@ name: zcard-99
 services:
   zcard:
     build:
-      context: ..
-      dockerfile: deploy/Dockerfile.99-server
+      context: .
+      dockerfile: Dockerfile.99-server
     restart: unless-stopped
     ports:
       - "${ZCARD_BIND:-0.0.0.0}:${ZCARD_PORT:-8099}:8000"

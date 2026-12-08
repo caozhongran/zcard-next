@@ -5,7 +5,7 @@ RUN apk add --no-cache ca-certificates tzdata && \
     adduser -u 65532 -S -G nonroot nonroot && \
     mkdir -p /app/configs /app/data /app/backups && \
     chown -R 65532:65532 /app
-COPY deploy/bin/zcard /zcard
+COPY bin/zcard /zcard
 WORKDIR /app
 ENV ZCARD_CONTAINER=1
 VOLUME ["/app"]

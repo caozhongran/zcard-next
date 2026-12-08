@@ -1228,10 +1228,11 @@ func (x *GetPaymentRequest) GetId() uint64 {
 }
 
 type CapturePaymentRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Id                   uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	ConfirmManualReceipt bool                   `protobuf:"varint,2,opt,name=confirm_manual_receipt,json=confirmManualReceipt,proto3" json:"confirm_manual_receipt,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *CapturePaymentRequest) Reset() {
@@ -1269,6 +1270,13 @@ func (x *CapturePaymentRequest) GetId() uint64 {
 		return x.Id
 	}
 	return 0
+}
+
+func (x *CapturePaymentRequest) GetConfirmManualReceipt() bool {
+	if x != nil {
+		return x.ConfirmManualReceipt
+	}
+	return false
 }
 
 // Payment 支付单。
@@ -1936,9 +1944,10 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\vnext_cursor\x18\x02 \x01(\x04R\n" +
 	"nextCursor\"(\n" +
 	"\x11GetPaymentRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\",\n" +
+	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"b\n" +
 	"\x15CapturePaymentRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"\xb5\x03\n" +
+	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\x124\n" +
+	"\x16confirm_manual_receipt\x18\x02 \x01(\bR\x14confirmManualReceipt\"\xb5\x03\n" +
 	"\aPayment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x19\n" +

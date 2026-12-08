@@ -26,6 +26,8 @@ import { checkAuth } from "@/directives";
 import {
   fetchOrders,
   fetchOrder,
+  fetchPayments,
+  capturePayment,
   cancelOrder,
   deleteOrders,
   createRefund,
@@ -540,18 +542,45 @@ function onPagerChange(p: number) {
 // ── 卡密交付（订单详情弹窗：完整明文 + 复制；服务端现场解密 + 审计）──
 const deliveries = ref<any[]>([]);
 const copiedCard = ref<number | null>(null);
+const manualPayments = ref<{ id: number; channel: string; amount_cents: number }[]>([]);
+const confirmingReceipt = ref(false);
 
 async function handleDetail(orderNo: string) {
   const { data, error } = await fetchOrder(orderNo);
   if (!error && data) {
+    manualPayments.value = [];
     detail.value = data;
     showDetail.value = true;
+    if (data.status === "pending_payment" && checkAuth("payment:capture")) {
+      const res = await fetchPayments({ order_no: orderNo, status: "pending", limit: 100 });
+      if (!res.error && detail.value?.order_no === orderNo) {
+        manualPayments.value = ((res.data as any)?.payments || []).filter(
+          (p: any) => p.driver_snapshot === "manual_qr",
+        );
+      }
+    }
   }
   deliveries.value = [];
   if (!detail.value?.items?.some((it:any)=>it.goods_type!=='physical')) return;
   const dres = await fetchDeliveries(orderNo, 1, 100);
   if (!dres.error && dres.data) {
     deliveries.value = (dres.data as any).deliveries || [];
+  }
+}
+
+async function confirmReceipt(paymentId: number, orderNo: string) {
+  if (confirmingReceipt.value) return;
+  confirmingReceipt.value = true;
+  try {
+    const { error } = await capturePayment(paymentId, true);
+    if (!error) {
+      window.$message?.success("已确认微信收款");
+      if (showDetail.value && detail.value?.order_no === orderNo) await handleDetail(orderNo);
+      await loadOrders();
+      pendingRefreshKey.value++;
+    }
+  } finally {
+    confirmingReceipt.value = false;
   }
 }
 
@@ -976,6 +1005,22 @@ onMounted(async () => {
         <div v-if="detail" class="flex justify-end gap-8px">
           <!-- 插件注入挂载点（只有官方签名、声明 ui:inject:admin 的插件；需要 plugin:use） -->
           <PluginSlot target="admin.order.detail.actions" :context="{ orderNo: detail.order_no }" />
+          <template v-if="detail.status === 'pending_payment'">
+            <NPopconfirm
+              v-for="payment in manualPayments"
+              :key="payment.id"
+              @positive-click="confirmReceipt(payment.id, detail.order_no)"
+            >
+              <template #trigger>
+                <NButton size="small" type="primary" :loading="confirmingReceipt">
+                  确认微信收款 {{ formatMoney(payment.amount_cents) }}
+                </NButton>
+              </template>
+              请在渠道 {{ payment.channel }} 核对微信到账金额 {{ formatMoney(payment.amount_cents) }}
+              与转账备注 {{ detail.order_no }}。
+              确认后订单将标记为已支付并进入履约。
+            </NPopconfirm>
+          </template>
           <!-- NPopconfirm 的 trigger 槽必须恰好一个子节点：v-if 放在 Popconfirm 自身（空槽会抛 follower 错误） -->
           <NButton
             v-if="checkAuth('procurement:read') && detail.items?.some((it:any)=>it.goods_type!=='physical' && it.fulfillment_type==='upstream')"

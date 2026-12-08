@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { NSwitch } from 'naive-ui';
 type UsageKey = 'allow_purchase' | 'allow_member_recharge' | 'allow_supply_recharge';
-const props = defineProps<{ value: Partial<Record<UsageKey, boolean>>; parent?: Partial<Record<UsageKey, boolean>>; wallet?: boolean; compact?: boolean }>();
+const props = defineProps<{ value: Partial<Record<UsageKey, boolean>>; parent?: Partial<Record<UsageKey, boolean>>; purchaseOnly?: boolean; compact?: boolean }>();
 const emit = defineEmits<{ (e: 'change', key: UsageKey, value: boolean): void }>();
 const uses: { key: UsageKey; label: string; help: string }[] = [
   { key: 'allow_purchase', label: '商品购买', help: '商城订单结算时可用' },
   { key: 'allow_member_recharge', label: '会员充值', help: '个人中心充值到会员余额' },
   { key: 'allow_supply_recharge', label: '供货账号充值', help: '下游对接商充值到采购余额' },
 ];
-function blocked(key: UsageKey) { return props.parent?.[key] === false || (!!props.wallet && key !== 'allow_purchase'); }
+function blocked(key: UsageKey) { return props.parent?.[key] === false || (!!props.purchaseOnly && key !== 'allow_purchase'); }
 </script>
 <template>
   <div class="usage-switches" :class="{ compact }">

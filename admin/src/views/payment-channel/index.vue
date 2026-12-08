@@ -306,7 +306,8 @@ function fieldHint(f: ConfigFieldSchema) {
 }
 
 const driverOf = (code: string) => drivers.value.find((d) => d.code === code);
-const isConfigured = (ch: ChannelRow) => ch.driver === "wallet" || (ch.configured_fields || []).length > 0;
+const purchaseOnly = (driver?: string) => driver === "wallet" || driver === "manual_qr";
+const isConfigured = (ch: ChannelRow) => purchaseOnly(ch.driver) || (ch.configured_fields || []).length > 0;
 
 async function loadList() {
   loading.value = true;
@@ -631,8 +632,8 @@ onMounted(() => {
 
           <div class="flex flex-wrap gap-6px text-12px" aria-label="渠道用途">
             <NTag size="small" :bordered="false" :type="ch.allow_purchase !== false ? 'info' : 'default'">购买{{ ch.allow_purchase !== false ? '已开' : '已关' }}</NTag>
-            <NTag v-if="ch.driver !== 'wallet'" size="small" :bordered="false" :type="ch.allow_member_recharge !== false ? 'info' : 'default'">会员充值{{ ch.allow_member_recharge !== false ? '已开' : '已关' }}</NTag>
-            <NTag v-if="ch.driver !== 'wallet'" size="small" :bordered="false" :type="ch.allow_supply_recharge !== false ? 'info' : 'default'">供货充值{{ ch.allow_supply_recharge !== false ? '已开' : '已关' }}</NTag>
+            <NTag v-if="!purchaseOnly(ch.driver)" size="small" :bordered="false" :type="ch.allow_member_recharge !== false ? 'info' : 'default'">会员充值{{ ch.allow_member_recharge !== false ? '已开' : '已关' }}</NTag>
+            <NTag v-if="!purchaseOnly(ch.driver)" size="small" :bordered="false" :type="ch.allow_supply_recharge !== false ? 'info' : 'default'">供货充值{{ ch.allow_supply_recharge !== false ? '已开' : '已关' }}</NTag>
           </div>
           <!-- 驱动说明 -->
           <div class="text-12px opacity-60 flex-1">{{ driverOf(ch.driver)?.description || ch.driver }}</div>
@@ -721,7 +722,7 @@ onMounted(() => {
 
         <NFormItem label="开放用途">
           <div class="w-full">
-            <UsageSwitches :value="form" :wallet="current?.driver === 'wallet'" @change="(key, value) => form[key] = value" />
+            <UsageSwitches :value="form" :purchase-only="purchaseOnly(current?.driver)" @change="(key, value) => form[key] = value" />
             <div class="text-12px mt-8px">关闭某项后，该渠道不会出现在对应收银台，新的支付请求也会被拒绝。已发起的支付仍正常核对到账。</div>
             <div v-if="isAggregateDriver" class="text-12px mt-4px">下方可进一步限制支付宝、微信等方式。渠道关闭的用途，对所有方式生效。</div>
           </div>
@@ -789,7 +790,7 @@ onMounted(() => {
                 <NInput v-if="m.recommended" v-model:value="m.recommend_label" placeholder="推荐标签，默认推荐" :maxlength="6" style="width: 170px" size="small" />
                 <NInput v-if="m.recommended" v-model:value="m.recommend_description" placeholder="推荐说明（选填）" :maxlength="60" style="flex: 1; min-width: 160px" size="small" />
               </div>
-              <UsageSwitches :value="m" :parent="form" compact @change="(key, value) => m[key] = value" />
+              <UsageSwitches :value="m" :parent="form" :purchase-only="purchaseOnly(current?.driver)" compact @change="(key, value) => m[key] = value" />
             </div>
             <div v-if="form.methods.length === 0" class="text-12px opacity-50 py-4px">
               尚未配置支付方式——顾客将看到渠道本身（或点「按模板生成」快速创建）

@@ -1,0 +1,30 @@
+name: zcard-99
+
+services:
+  zcard:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${ZCARD_BIND:-0.0.0.0}:${ZCARD_PORT:-8099}:8000"
+    environment:
+      ZCARD_JWT_ADMIN_KEY: ${ZCARD_JWT_ADMIN_KEY:?Set ZCARD_JWT_ADMIN_KEY}
+      ZCARD_JWT_USER_KEY: ${ZCARD_JWT_USER_KEY:?Set ZCARD_JWT_USER_KEY}
+      ZCARD_CARD_KEY: ${ZCARD_CARD_KEY:?Set ZCARD_CARD_KEY}
+      ZCARD_DATA_KEY: ${ZCARD_DATA_KEY:?Set ZCARD_DATA_KEY}
+      ZCARD_VIDEO_MAX_MB: ${ZCARD_VIDEO_MAX_MB:-100}
+    volumes:
+      - zcard-99-data:/app
+    networks:
+      - mobile-manage_mobile-manage
+      - xianyu-infra_default
+
+volumes:
+  zcard-99-data:
+
+networks:
+  mobile-manage_mobile-manage:
+    external: true
+  xianyu-infra_default:
+    external: true

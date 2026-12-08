@@ -3371,7 +3371,7 @@ paths:
         post:
             tags:
                 - AdminPaymentService
-            description: CapturePayment 补单（主动拉网关状态复走回调管线）。
+            description: CapturePayment 主动查单补单，或在核对微信到账后确认人工收款。
             operationId: AdminPaymentService_CapturePayment
             parameters:
                 - name: id
@@ -9107,6 +9107,8 @@ components:
             properties:
                 id:
                     type: string
+                confirmManualReceipt:
+                    type: boolean
         zcard.api.admin.v1.CardInfo:
             type: object
             properties:

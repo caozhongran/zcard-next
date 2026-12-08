@@ -80,7 +80,7 @@ const columns: DataTableColumns<any> = [
   {
     title: "操作",
     key: "actions",
-    width: 90,
+    width: 110,
     render: (row) =>
       row.status === "pending" && checkAuth("payment:capture")
         ? h(
@@ -88,8 +88,12 @@ const columns: DataTableColumns<any> = [
             { onPositiveClick: () => handleCapture(row) },
             {
               trigger: () =>
-                h(NButton, { size: "small", type: "primary", secondary: true }, { default: () => "补单" }),
-              default: () => "主动向渠道查单并复走回调管线，确定？",
+                h(NButton, { size: "small", type: "primary", secondary: true }, {
+                  default: () => row.driver_snapshot === "manual_qr" ? "确认微信收款" : "补单",
+                }),
+              default: () => row.driver_snapshot === "manual_qr"
+                ? `请核对微信到账金额 ${formatMoney(row.amount_cents)} 与转账备注 ${row.order_no}。确认后订单将进入履约。`
+                : "主动向渠道查单并复走回调管线，确定？",
             },
           )
         : null,
@@ -117,9 +121,10 @@ async function load(reset = true) {
 }
 
 async function handleCapture(row: any) {
-  const { error } = await capturePayment(row.id);
+  const manual = row.driver_snapshot === "manual_qr";
+  const { error } = await capturePayment(row.id, manual);
   if (!error) {
-    window.$message?.success("补单已执行（结果以支付单状态为准）");
+    window.$message?.success(manual ? "已确认微信收款" : "补单已执行（结果以支付单状态为准）");
     load();
   }
 }

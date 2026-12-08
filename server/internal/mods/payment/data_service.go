@@ -177,7 +177,9 @@ func (s *AdminPaymentService) FieldOptions(ctx context.Context, req *adminv1.Fie
 func (s *AdminPaymentService) channelPB(ctx context.Context, ch *ent.PaymentChannel) *adminv1.Channel {
 	pb := ToChannelPB(ch)
 	pb.ConfiguredFields = s.repo.ConfiguredFields(ch)
-	pb.CallbackUrl = s.repo.callbackURLFor(ctx, ch)
+	if ch.Driver != adapter.ManualQRDriver {
+		pb.CallbackUrl = s.repo.callbackURLFor(ctx, ch)
+	}
 	if ch.Driver != "wallet" {
 		if p, err := s.repo.reg.Provider(ch.Driver); err == nil {
 			if fp, ok := p.(port.FieldProvider); ok {
@@ -328,7 +330,7 @@ func (s *AdminPaymentService) GetPayment(ctx context.Context, req *adminv1.GetPa
 	return ToPaymentPB(p, s.getOrderNo(ctx, p.OrderID)), nil
 }
 
-// CapturePayment 补单（M1a 框架——真实渠道拉取 接入）。
+// CapturePayment 主动查单补单，或确认管理员已核对的人工收款。
 func (s *AdminPaymentService) CapturePayment(ctx context.Context, req *adminv1.CapturePaymentRequest) (*adminv1.Payment, error) {
 	p, err := s.repo.GetPayment(ctx, req.GetId())
 	if ent.IsNotFound(err) {
@@ -340,6 +342,15 @@ func (s *AdminPaymentService) CapturePayment(ctx context.Context, req *adminv1.C
 	ch, err := s.repo.channelForPayment(ctx, p)
 	if err != nil {
 		return nil, errors.BadRequest("payment.CHANNEL_INVALID", "无法确定原支付渠道，请核对流水")
+	}
+	if ch.Driver == adapter.ManualQRDriver {
+		if !req.GetConfirmManualReceipt() {
+			return nil, errors.BadRequest("payment.MANUAL_CONFIRMATION_REQUIRED", "请先核对微信到账金额和订单号")
+		}
+		return s.confirmManualReceipt(ctx, p)
+	}
+	if req.GetConfirmManualReceipt() {
+		return nil, errors.BadRequest("payment.NOT_MANUAL_QR", "该支付单不支持人工收款确认")
 	}
 	provider, err := s.repo.reg.Provider(ch.Driver)
 	if err != nil {
@@ -384,6 +395,26 @@ func (s *AdminPaymentService) CapturePayment(ctx context.Context, req *adminv1.C
 	}
 	updated, _ := s.repo.GetPayment(ctx, req.GetId())
 	return ToPaymentPB(updated, s.getOrderNo(ctx, p.OrderID)), nil
+}
+
+func (s *AdminPaymentService) confirmManualReceipt(ctx context.Context, p *ent.Payment) (*adminv1.Payment, error) {
+	if p.DriverSnapshot != adapter.ManualQRDriver || p.OrderID == 0 || p.RechargeOrderID != 0 ||
+		p.SubsiteID != tenancy.FromContext(ctx).SubsiteID {
+		return nil, errors.BadRequest("payment.NOT_MANUAL_QR", "该支付单不支持人工收款确认")
+	}
+	audit := map[string]any{"source": adapter.ManualQRDriver}
+	if claims := identity.ClaimsFromContext(ctx); claims != nil {
+		audit["operator_id"] = claims.Subject
+	}
+	raw, err := json.Marshal(audit)
+	if err != nil {
+		return nil, err
+	}
+	fact := CallbackFact{Channel: p.Channel, Amount: p.Amount, Currency: "CNY", Success: true, Raw: raw}
+	if err := s.repo.settlePayment(ctx, p.ID, fact, true); err != nil {
+		return nil, err
+	}
+	return s.GetPayment(ctx, &adminv1.GetPaymentRequest{Id: p.ID})
 }
 
 // CreateRefund 创建退款单。

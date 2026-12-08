@@ -39,7 +39,7 @@ func channelAllows(ch *ent.PaymentChannel, scene string) bool {
 	if !ch.Enabled {
 		return false
 	}
-	if ch.Driver == "wallet" && scene != scenePurchase {
+	if (ch.Driver == "wallet" || ch.Driver == adapter.ManualQRDriver) && scene != scenePurchase {
 		return false
 	}
 	return (ChannelUsage{&ch.AllowPurchase, &ch.AllowMemberRecharge, &ch.AllowSupplyRecharge}).allows(scene)

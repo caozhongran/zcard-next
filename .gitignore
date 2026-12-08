@@ -8,6 +8,7 @@ plan/
 !README.md
 !doc/部署指南.md
 !doc/physical-commerce-plan.md
+!doc/99-server-deploy.md
 
 # Go
 *.exe

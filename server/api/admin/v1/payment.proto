@@ -40,7 +40,7 @@ service AdminPaymentService {
   rpc GetPayment(GetPaymentRequest) returns (Payment) {
     option (google.api.http) = { get: "/api/v1/admin/payments/{id}" };
   }
-  // CapturePayment 补单（主动拉网关状态复走回调管线）。
+  // CapturePayment 主动查单补单，或在核对微信到账后确认人工收款。
   rpc CapturePayment(CapturePaymentRequest) returns (Payment) {
     option (google.api.http) = { post: "/api/v1/admin/payments/{id}/capture" body: "*" };
   }
@@ -189,6 +189,7 @@ message GetPaymentRequest {
 
 message CapturePaymentRequest {
   uint64 id = 1 [(google.api.field_behavior) = REQUIRED];
+  bool confirm_manual_receipt = 2;
 }
 
 // Payment 支付单。

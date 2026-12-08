@@ -88,6 +88,7 @@
           <div v-else class="pay-qr-loading">{{ $t('生成二维码中…') }}</div>
         </div>
         <PaymentBreakdown :quote="paidQuote" />
+        <p v-if="qrInstructions" class="pay-qr-hint">{{ qrInstructions }}</p>
         <div class="pay-qr-hint">
           <span class="dot-loader"><span></span><span></span><span></span></span> {{ $t('正在检测支付结果，付款成功后可查看交付进度与结果') }} </div>
         <button class="pay-change" @click="backToSelect">{{ $t('← 更换支付方式') }}</button>
@@ -211,6 +212,7 @@ const { quote, quoteLoading, quoteError, refreshQuote } = usePaymentQuote(() =>
 
 // 二维码 / 跳转
 const qrDataUrl = ref('');
+const qrInstructions = ref('');
 const redirectUrl = ref('');
 const redirectParams = ref<Record<string, string> | null>(null);
 
@@ -396,6 +398,7 @@ async function pay() {
   submitting.value = true;
   error.value = '';
   qrDataUrl.value = '';
+  qrInstructions.value = '';
   redirectUrl.value = '';
   redirectParams.value = null;
   payingChannel.value = channels.value.find((c) => c.code === selected.value.channel) || null;
@@ -414,8 +417,14 @@ async function pay() {
   }
   if (data.type === 'qrcode') {
     let content = payload;
-    try { const parsed = JSON.parse(payload); content = parsed.code_url || payload; } catch { /* 原文即内容 */ }
-    qrDataUrl.value = await makeQr(content);
+    let imageUrl = '';
+    try {
+      const parsed = JSON.parse(payload);
+      content = parsed.code_url || payload;
+      if (typeof parsed.qr_image_url === 'string') imageUrl = parsed.qr_image_url;
+      if (typeof parsed.instructions === 'string') qrInstructions.value = parsed.instructions;
+    } catch { /* 原文即内容 */ }
+    qrDataUrl.value = imageUrl || await makeQr(content);
     phase.value = 'qrcode';
   } else if (data.type === 'params') {
     // 易支付表单 POST：自动提交
@@ -437,7 +446,8 @@ async function pay() {
 }
 
 async function makeQr(content: string): Promise<string> {
-  if (content.startsWith('data:image') || content.startsWith('http')) return content;
+  if (content.startsWith('data:image') || content.startsWith('http') ||
+      /^\/(?!\/)[^?#]*\.(?:jpe?g|png|gif|webp|svg)(?:[?#]|$)/i.test(content)) return content;
   try {
     return await QRCode.toDataURL(content, { width: 220, margin: 1, errorCorrectionLevel: 'M' });
   } catch {
@@ -464,6 +474,7 @@ function backToSelect() {
   phase.value = 'select';
   void refreshBalance();
   qrDataUrl.value = '';
+  qrInstructions.value = '';
   redirectUrl.value = '';
   redirectParams.value = null;
 }

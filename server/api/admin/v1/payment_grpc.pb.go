@@ -52,7 +52,7 @@ type AdminPaymentServiceClient interface {
 	// ── 支付单 ──
 	ListPayments(ctx context.Context, in *ListPaymentsRequest, opts ...grpc.CallOption) (*ListPaymentsReply, error)
 	GetPayment(ctx context.Context, in *GetPaymentRequest, opts ...grpc.CallOption) (*Payment, error)
-	// CapturePayment 补单（主动拉网关状态复走回调管线）。
+	// CapturePayment 主动查单补单，或在核对微信到账后确认人工收款。
 	CapturePayment(ctx context.Context, in *CapturePaymentRequest, opts ...grpc.CallOption) (*Payment, error)
 	// ── 退款 ──
 	CreateRefund(ctx context.Context, in *CreateRefundRequest, opts ...grpc.CallOption) (*RefundOrder, error)
@@ -196,7 +196,7 @@ type AdminPaymentServiceServer interface {
 	// ── 支付单 ──
 	ListPayments(context.Context, *ListPaymentsRequest) (*ListPaymentsReply, error)
 	GetPayment(context.Context, *GetPaymentRequest) (*Payment, error)
-	// CapturePayment 补单（主动拉网关状态复走回调管线）。
+	// CapturePayment 主动查单补单，或在核对微信到账后确认人工收款。
 	CapturePayment(context.Context, *CapturePaymentRequest) (*Payment, error)
 	// ── 退款 ──
 	CreateRefund(context.Context, *CreateRefundRequest) (*RefundOrder, error)

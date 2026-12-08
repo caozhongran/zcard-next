@@ -225,8 +225,12 @@ export function fetchPayments(params: { status?: string; order_no?: string; curs
   return request({ url: "/api/v1/admin/payments", params });
 }
 
-export function capturePayment(id: number) {
-  return request({ url: `/api/v1/admin/payments/${id}/capture`, method: "post", data: {} });
+export function capturePayment(id: number, confirmManualReceipt = false) {
+  return request({
+    url: `/api/v1/admin/payments/${id}/capture`,
+    method: "post",
+    data: confirmManualReceipt ? { confirm_manual_receipt: true } : {},
+  });
 }
 
 export function fetchDrivers() {

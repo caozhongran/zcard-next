@@ -24,6 +24,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/rechargeorder"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/refundorder"
 	orderport "github.com/NovaWorks/zcard-next/server/internal/mods/order/port"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/adapter"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/currencyunit"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/port"
 	settingsport "github.com/NovaWorks/zcard-next/server/internal/mods/settings/port"
@@ -33,6 +34,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/platform/events"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
+	"github.com/go-kratos/kratos/v3/errors"
 	"github.com/shopspring/decimal"
 )
 
@@ -747,6 +749,10 @@ func (r *PaymentRepoImpl) ListPayments(ctx context.Context, status, orderNo stri
 //
 // 支付确认前零入账（铁律 16）；事件与入账同事务，回滚不残留。
 func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, fact CallbackFact) error {
+	return r.settlePayment(ctx, paymentID, fact, false)
+}
+
+func (r *PaymentRepoImpl) settlePayment(ctx context.Context, paymentID uint64, fact CallbackFact, manualReceipt bool) error {
 	if !fact.Success {
 		return fmt.Errorf("payment.NOT_SUCCESSFUL")
 	}
@@ -760,6 +766,9 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 		}
 		if err != nil {
 			return err
+		}
+		if manualReceipt != (p.DriverSnapshot == adapter.ManualQRDriver) {
+			return fmt.Errorf("payment.MANUAL_RECEIPT_MISMATCH")
 		}
 
 		// Native crypto gateways must bind the exact attempt even for duplicate callbacks.
@@ -779,6 +788,9 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 		// 2) 幂等第一层：已 success 直接 ACK
 		if p.Status == payment.StatusSuccess {
 			return nil
+		}
+		if manualReceipt && p.Status != payment.StatusPending {
+			return errors.BadRequest("payment.NOT_PENDING", "支付单已关闭，请核对微信流水")
 		}
 
 		// 3) 四重校验（渠道/单号/金额/币种——金额永远对服务端权威值）
@@ -842,8 +854,11 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 		}
 		// 4) 幂等第二层 + 分流推进（支付单 CAS pending→success）
 		now := time.Now().UTC()
-		affected, err := client.Payment.Update().
-			Where(payment.ID(p.ID), payment.StatusNEQ(payment.StatusSuccess)).
+		update := client.Payment.Update().Where(payment.ID(p.ID), payment.StatusNEQ(payment.StatusSuccess))
+		if manualReceipt {
+			update.Where(payment.StatusEQ(payment.StatusPending))
+		}
+		affected, err := update.
 			SetStatus(payment.StatusSuccess).
 			SetChargedAmount(chargedBase).
 			SetChargedPrecision(precision).
@@ -868,6 +883,9 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 				return err
 			}
 			if o.Status != order.StatusPendingPayment {
+				if manualReceipt {
+					return errors.BadRequest("payment.ORDER_NOT_PENDING", "订单已关闭或已有付款，请核对微信流水")
+				}
 				ch, err := r.channelForPayment(txCtx, p)
 				if err != nil {
 					return err

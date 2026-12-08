@@ -31,6 +31,7 @@ func RegisterAll(reg port.Registry) error {
 	reg.Register(NewXunhupay())
 	reg.Register(NewAlipay())
 	reg.Register(NewWechat())
+	reg.Register(NewManualQR())
 	reg.Register(NewEpusdt())
 	reg.Register(NewBepusdt())
 	reg.Register(NewUpay())

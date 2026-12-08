@@ -31,7 +31,7 @@ const OperationAdminPaymentServiceListRefunds = "/zcard.api.admin.v1.AdminPaymen
 const OperationAdminPaymentServiceUpdateChannel = "/zcard.api.admin.v1.AdminPaymentService/UpdateChannel"
 
 type AdminPaymentServiceHTTPServer interface {
-	// CapturePayment CapturePayment 补单（主动拉网关状态复走回调管线）。
+	// CapturePayment CapturePayment 主动查单补单，或在核对微信到账后确认人工收款。
 	CapturePayment(context.Context, *CapturePaymentRequest) (*Payment, error)
 	CreateChannel(context.Context, *CreateChannelRequest) (*Channel, error)
 	// CreateRefund ── 退款 ──
@@ -291,7 +291,7 @@ func _AdminPaymentService_ListRefunds0_HTTP_Handler(srv AdminPaymentServiceHTTPS
 }
 
 type AdminPaymentServiceHTTPClient interface {
-	// CapturePayment CapturePayment 补单（主动拉网关状态复走回调管线）。
+	// CapturePayment CapturePayment 主动查单补单，或在核对微信到账后确认人工收款。
 	CapturePayment(ctx context.Context, req *CapturePaymentRequest, opts ...http.CallOption) (rsp *Payment, err error)
 	CreateChannel(ctx context.Context, req *CreateChannelRequest, opts ...http.CallOption) (rsp *Channel, err error)
 	// CreateRefund ── 退款 ──
@@ -319,7 +319,7 @@ func NewAdminPaymentServiceHTTPClient(client *http.Client) AdminPaymentServiceHT
 	return &AdminPaymentServiceHTTPClientImpl{client}
 }
 
-// CapturePayment CapturePayment 补单（主动拉网关状态复走回调管线）。
+// CapturePayment CapturePayment 主动查单补单，或在核对微信到账后确认人工收款。
 func (c *AdminPaymentServiceHTTPClientImpl) CapturePayment(ctx context.Context, in *CapturePaymentRequest, opts ...http.CallOption) (*Payment, error) {
 	var out Payment
 	pattern := "/api/v1/admin/payments/{id}/capture"

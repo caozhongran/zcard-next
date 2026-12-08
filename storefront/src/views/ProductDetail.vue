@@ -32,7 +32,7 @@
         <h1 class="pd-name">{{ p.name }}</h1>
         <div class="pd-sub">
           <span class="tag">{{ physicalProduct ? $t('实体商品') : manualDelivery ? $t('人工服务') : stockTypeLabel(p.stock_type) }}</span>
-          <span v-if="!physicalProduct && !smsProduct && p.points_required && p.points_required > 0" class="tag pd-points-tag">{{ p.points_required }} {{ $t('积分') }}</span>
+          <span v-if="!loginRequired && !physicalProduct && !smsProduct && p.points_required && p.points_required > 0" class="tag pd-points-tag">{{ p.points_required }} {{ $t('积分') }}</span>
         </div>
 
         <!-- 促销价格区 -->
@@ -102,22 +102,13 @@
         </button>
 
         <!-- 自定义控件（下单收集） -->
-        <OrderFields :controls="p.controls || []" v-model="controlAnswers" />
+        <OrderFields v-if="checkoutReady && !loginRequired" :controls="p.controls || []" v-model="controlAnswers" />
         <p v-if="reusableDelivery" class="muted">{{ $t('此规格每次购买一份即可。') }}</p>
         <p v-if="manualDelivery" class="muted">{{ $t('人工处理：付款后请在订单详情查看处理进度与交付结果。') }}</p>
 
-        <div v-if="!physicalProduct" class="pd-field">
-          <label class="pd-label">{{ $t('查询密码（取货用，至少 4 位）') }}<span v-if="trade.queryPasswordRequired" class="pd-req">*</span></label>
-          <input v-model="queryPassword" type="text" class="pd-input" :placeholder="$t('用于取货验证（忘记将无法取货）')" />
-        </div>
-        <div v-if="physicalProduct && isGuest" class="pd-field">
-          <label class="pd-label">{{ $t('邮箱（订单通知与找回）') }} *</label>
-          <input v-model="contact" type="email" autocomplete="email" class="pd-input" :placeholder="$t('填写用于接收订单验证码的邮箱')" />
-        </div>
-        <div v-else-if="!physicalProduct && (isGuest || trade.contactScope === 'all')" class="pd-field">
-          <label class="pd-label">{{ $t('联系方式') }} {{ trade.contactRequired !== 'none' ? ' *' : $t('（选填）') }}</label>
-          <input v-model="contact" type="text" class="pd-input" :placeholder="$t('用于订单查询与售后（{0}）', [contactRequiredLabel(trade.contactRequired)])" />
-        </div>
+        <template v-if="checkoutReady && !loginRequired">
+          <CheckoutContactFields ref="contactFields" v-model:password="queryPassword" v-model:contact="contact"
+            :trade="trade" :guest="isGuest" :physical-only="physicalProduct" />
         <div v-if="isGuest && captchaCfg.order" class="pd-field">
           <label class="pd-label">{{ $t('安全验证') }} <span class="pd-req">*</span></label>
           <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
@@ -127,7 +118,9 @@
           <input v-if="!smsProduct" v-model="couponCode" type="text" class="pd-input" :placeholder="$t('输入优惠券码')" />
         </div>
 
-        <div v-if="error" role="alert" class="error" style="margin-bottom: 12px;">{{ uiText(error) }}</div>
+        </template>
+
+        <div v-if="error && !loginRequired" role="alert" class="error" style="margin-bottom: 12px;">{{ uiText(error) }}</div>
 
         <div v-if="stockUnknown" class="pd-stock-notice" role="status">
           <div>
@@ -142,7 +135,8 @@
         <!-- 缺货和未知库存禁购；不限库存仍由后端按货源验证。 -->
         <p v-if="smsProduct" class="muted">{{ $t('单次短信接码，仅限会员余额单件购买。付款后在本站订单页查看号码与短信；取消须经供货确认后退款。') }}{{p.sms_sales_enabled ? '' : $t('接码新购暂未开放。')}}</p>
         <div class="pd-actions">
-          <button class="pd-btn-buy" :disabled="submitting || soldOut || stockUnknown || flashSoldOut || (smsProduct && !p.sms_sales_enabled)" @click="buy">
+          <PurchaseLoginPrompt v-if="loginRequired" />
+          <button v-else class="pd-btn-buy" :disabled="!checkoutReady || submitting || soldOut || stockUnknown || flashSoldOut || (smsProduct && !p.sms_sales_enabled)" @click="buy">
             {{ submitting ? $t('提交中…') : stockUnknown ? $t('库存待确认') : soldOut ? $t('暂时缺货') : $t('立即购买') }}
           </button>
           <button
@@ -157,7 +151,7 @@
             <template v-else-if="inCartNow"><ThemeIcon name="trash" />{{ $t('移除购物车') }}</template>
             <template v-else><ThemeIcon name="cart" />{{ $t('加入购物车') }}</template>
           </button>
-          <button v-if="!physicalProduct && !smsProduct && p.points_required && p.points_required > 0" class="pd-btn-points" :disabled="submitting || soldOut || stockUnknown || flashSoldOut || minimumQty > 1" @click="exchangePoints">
+          <button v-if="!physicalProduct && !smsProduct && p.points_required && p.points_required > 0" class="pd-btn-points" :disabled="!checkoutReady || submitting || soldOut || stockUnknown || flashSoldOut || minimumQty > 1" @click="exchangePoints">
             {{ stockUnknown ? $t('库存待确认') : soldOut ? $t('已兑完') : $t('积分兑换（{0} 分）', [p.points_required]) }}
           </button>
         </div>
@@ -197,12 +191,14 @@
   </div>
   <div v-else-if="error" class="error">{{ uiText(error) }}</div>
   <div v-else class="muted" style="text-align: center; padding: 40px;">{{ $t('加载中…') }}</div>
- <ShippingCheckout ref="shippingCheckout" />
+ <ShippingCheckout ref="shippingCheckout" @login-required="loginRejected = true" />
 </template>
 
 <script setup lang="ts">
 import { uiText, t as $t, localeTag, locale } from '@/i18n';
 
+import CheckoutContactFields from '@/components/CheckoutContactFields.vue';
+import PurchaseLoginPrompt from '@/components/PurchaseLoginPrompt.vue';
 import ShippingCheckout from "@/components/ShippingCheckout.vue";
 import CardSelection from "@/components/CardSelection.vue";
 import { minimumQuantity, maximumQuantity, validQuantity } from "@/utils/card-purchase";
@@ -216,7 +212,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import SMSProduct from '@/components/SMSProduct.vue';
 import SocialProduct from '@/components/SocialProduct.vue';
-import { getProduct, createOrder, rememberOrderPassword, fetchTradeConfig, contactRequiredLabel, contactValid, type Product, type TradeConfig } from '@/api';
+import { getProduct, createOrder, rememberOrderPassword, fetchTradeConfig, type Product, type TradeConfig } from '@/api';
 import { formatMoney, getToken, getBaseCurrency, initCurrency } from '@/api/client';
 import { NO_IMAGE, onImgError } from '@/no-image';
 import { authState } from '@/auth';
@@ -434,12 +430,17 @@ function toggleCheck(id: number, val: string) {
 
 // 交易设置（查询密码强制 / 游客联系方式）；游客判定（authState 响应式——
 // 登出/登录后自动切换字段显隐）
-const trade = ref<TradeConfig>({ queryPasswordRequired: true, contactRequired: 'any' });
+const trade = ref<TradeConfig>({ guestCheckout: true, queryPasswordRequired: true, contactRequired: 'any' });
 const captchaCfg = ref<CaptchaConfig>({ login: false, register: true, order: false, reset: true });
 const captchaId = ref('');
 const captchaCode = ref('');
 const captchaRef = ref<InstanceType<typeof CaptchaInput> | null>(null);
 const isGuest = computed(() => !authState.loggedIn);
+const tradeLoaded = ref(false);
+const checkoutReady = computed(() => tradeLoaded.value && authState.loaded);
+const loginRejected = ref(false);
+const loginRequired = computed(() => loginRejected.value || (isGuest.value && (smsProduct.value || !trade.value.guestCheckout)));
+const contactFields = ref<InstanceType<typeof CheckoutContactFields>>();
 
 // 商品数据预取（setup 顶层：SSG 静态化商品页内容 + 输出 SEO head）
 const productResp = await getProduct(Number(route.params.id));
@@ -461,6 +462,7 @@ onMounted(async () => {
   ]);
   captchaCfg.value = capCfg;
   trade.value = cfg;
+  tradeLoaded.value = true;
   const pick = (key: string) => tplResp?.entries?.find((e: any) => e.key === key)?.value_json;
   const parseFlag = (raw: string | undefined) => {
     if (raw === undefined) return true;
@@ -520,31 +522,10 @@ async function applyProductSeo(product: Product) {
   );
 }
 
-/** 下单前校验（与后端 validateTradeRequirements 同口径） */
-function validateTradeFields(requireContact = true): boolean {
-  if (physicalProduct.value) {
-    if(isGuest.value && !contactValid(contact.value.trim(),'email')) { error.value=$t('请填写有效邮箱，用于订单通知与找回'); return false; }
-    return true;
-  }
-  if (!physicalProduct.value && trade.value.queryPasswordRequired && queryPassword.value.trim().length < 4) {
-    error.value = $t("请设置查询密码（至少 4 位，取货时使用）");
-    return false;
-  }
-  if (requireContact && (isGuest.value || trade.value.contactScope === 'all') && trade.value.contactRequired !== 'none') {
-    if (!contact.value.trim()) {
-      error.value = $t("请填写联系方式（{0}），用于订单查询与售后", [contactRequiredLabel(trade.value.contactRequired)]);
-      return false;
-    }
-    if (!contactValid(contact.value, trade.value.contactRequired)) {
-      error.value = $t("联系方式格式不符（需要{0}）", [contactRequiredLabel(trade.value.contactRequired)]);
-      return false;
-    }
-  }
-  return true;
-}
-
 async function buy() {
-  if (submitting.value || !p.value || soldOut.value || stockUnknown.value) return;
+  if (!checkoutReady.value || loginRequired.value || submitting.value || !p.value || soldOut.value || stockUnknown.value) return;
+  error.value = '';
+  if (!contactFields.value?.validate()) return;
   if (isGuest.value && captchaCfg.value.order && !captchaCode.value) {
     error.value = $t('请先完成安全验证');
     scrollToFormError();
@@ -554,8 +535,6 @@ async function buy() {
     error.value = $t('购买数量不符合商品规则，请调整后重试');
     return;
   }
-  // 交易设置校验（查询密码 / 游客联系方式）
-  if (!validateTradeFields()) { scrollToFormError(); return; }
   // 必填控件校验（proto3 空数组省略 → undefined 兜底空数组）
   for (const c of p.value.controls || []) {
     if (c.required && !controlAnswers.value[String(c.id)]?.trim()) {
@@ -575,10 +554,15 @@ async function buy() {
     captcha_id: (isGuest.value && captchaCfg.value.order) ? captchaId.value : undefined,
     captcha_code: (isGuest.value && captchaCfg.value.order) ? captchaCode.value : undefined,
   };
-  const {data,error:err}=physicalProduct.value || dynamicCard.value
-   ? {data:await shippingCheckout.value!.open(input,physicalProduct.value ? p.value.shipping_countries || [] : undefined),error:null}
+  const {data,error:err,status}=physicalProduct.value || dynamicCard.value
+   ? {data:await shippingCheckout.value!.open(input,physicalProduct.value ? p.value.shipping_countries || [] : undefined),error:null,status:undefined}
    : await createOrder(input);
   submitting.value = false;
+  if (status === 401) {
+    loginRejected.value = true;
+    requestAnimationFrame(() => document.querySelector('.pd-actions .purchase-login')?.scrollIntoView({ block: 'center' }));
+    return;
+  }
   if (err) { error.value = err; captchaRef.value?.refresh(); return; }
   if(!data) { captchaRef.value?.refresh(); return; }
   rememberOrderPassword(data!.order_no, queryPassword.value); // 支付成功自动取货用
@@ -593,11 +577,8 @@ async function exchangePoints() {
     router.push({ path: '/login', query: { redirect: route.fullPath } });
     return;
   }
-  if (!validateTradeFields(false)) return;
-  if (!queryPassword.value || queryPassword.value.length < 4) {
-    error.value = $t("积分兑换同样需要设置查询密码（取货用，至少 4 位）");
-    return;
-  }
+  error.value = '';
+  if (!contactFields.value?.validate(true)) return;
   if (!confirm($t("确认用 {0} 积分兑换本商品？", [p.value.points_required]))) return;
   submitting.value = true;
   error.value = '';
@@ -606,10 +587,15 @@ async function exchangePoints() {
     query_password: queryPassword.value,
     use_points: true
   };
-  const { data, error: err } = dynamicCard.value
-    ? {data:await shippingCheckout.value!.open(input),error:null}
+  const { data, error: err, status } = dynamicCard.value
+    ? {data:await shippingCheckout.value!.open(input),error:null,status:undefined}
     : await createOrder(input);
   submitting.value = false;
+  if (status === 401) {
+    loginRejected.value = true;
+    requestAnimationFrame(() => document.querySelector('.pd-actions .purchase-login')?.scrollIntoView({ block: 'center' }));
+    return;
+  }
   if (err) { error.value = err; return; }
   if (!data) return;
   rememberOrderPassword(data.order_no, queryPassword.value);

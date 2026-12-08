@@ -175,8 +175,8 @@ export interface CreateOrderInput {
   captcha_id?: string;  // 图形验证码（captcha_order 开启时游客必填）
   captcha_code?: string;
 }
-export async function createOrder(body:CreateOrderInput, key?:string) { const r = await api.post<CreateOrderReply>('/orders',body,key?{'Idempotency-Key':key}:undefined); if(r.data?.order_access_token) rememberOrderAccessToken(r.data.order_no,r.data.order_access_token); return r; }
-export function quoteOrder(body:CreateOrderInput) { return api.post<CreateOrderReply>('/orders/quote',body); }
+export async function createOrder(body:CreateOrderInput, key?:string) { const r = await api.postSilent<CreateOrderReply>('/orders',body,key?{'Idempotency-Key':key}:undefined); if(r.data?.order_access_token) rememberOrderAccessToken(r.data.order_no,r.data.order_access_token); return r; }
+export function quoteOrder(body:CreateOrderInput) { return api.postSilent<CreateOrderReply>('/orders/quote',body); }
 
 export interface MethodItem {
   recommended?: boolean;
@@ -470,6 +470,7 @@ export function getOrderPassword(orderNo: string): string {
 // ── 交易设置（config 下发 trade.query_password / trade.contact_required）──
 
 export interface TradeConfig {
+  guestCheckout: boolean;
   queryPasswordRequired: boolean; // 下单必须设置查询密码
   contactRequired: string;        // none | phone | email | qq | any
   contactScope?: 'guest' | 'all';
@@ -492,9 +493,10 @@ export async function fetchTradeConfig(): Promise<TradeConfig> {
     }
     let contactScope: 'guest' | 'all' = 'guest';
     try { if (JSON.parse(find('trade.contact_scope') || '"guest"') === 'all') contactScope = 'all'; } catch { /* 兼容旧配置 */ }
-    return { queryPasswordRequired: pwdRequired, contactRequired: contactMode, contactScope };
+    const guestCheckout = find('trade.guest_checkout')?.trim() !== 'false';
+    return { guestCheckout, queryPasswordRequired: pwdRequired, contactRequired: contactMode, contactScope };
   } catch {
-    return { queryPasswordRequired: true, contactRequired: 'any' };
+    return { guestCheckout: true, queryPasswordRequired: true, contactRequired: 'any' };
   }
 }
 

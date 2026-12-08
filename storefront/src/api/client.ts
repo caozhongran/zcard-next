@@ -104,7 +104,7 @@ export const api = {
   delete_: <T>(path: string) => request<T>('DELETE', path),
   // silent 变体：401 只清 token 不跳登录（游客可降级端点在调用方处理）
   getSilent: <T>(path: string, params?: Record<string, string | number | boolean | undefined>, headers?: Record<string,string>) => request<T>('GET', path, undefined, params, true, headers),
-  postSilent: <T>(path: string, body: unknown) => request<T>('POST', path, body, undefined, true),
+  postSilent: <T>(path: string, body: unknown, headers?: Record<string,string>) => request<T>('POST', path, body, undefined, true, headers),
   deleteSilent: <T>(path: string) => request<T>('DELETE', path, undefined, undefined, true)
 };
 
@@ -143,8 +143,11 @@ export function formatBaseMoney(cents: number, minPrecision = 0): string {
 }
 
 export function formatBaseExact(value: string | undefined, cents = 0): string {
-  const amount = exactDecimal(value); if (amount === undefined) return formatBaseMoney(cents);
-  const meta = getBaseCurrency(); return meta.position === "suffix" ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
+  const exact = exactDecimal(value);
+  if (exact === undefined) return formatBaseMoney(cents);
+  const meta = getBaseCurrency();
+  const amount = meta.code === 'CNY' ? exact.replace(/(\.\d{2}\d*?)0+$/, '$1') : exact;
+  return meta.position === 'suffix' ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
 }
 
 export function formatBaseDecimalTotal(values: (string | undefined)[]): string | undefined {

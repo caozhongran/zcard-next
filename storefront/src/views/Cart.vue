@@ -74,10 +74,10 @@
             </div>
             <div class="muted">{{ $t('优惠与实体运费将在结算时核算') }}</div>
           </div>
-          <div class="cart-checkout-fields">
-            <input v-if="!physicalOnly" v-model="queryPwd" type="text" class="input" :placeholder="trade.queryPasswordRequired ? $t('查询密码 *（取货用，≥4 位）') : $t('查询密码（取货用，≥4 位）')" style="max-width: 170px;" />
-            <input v-if="physicalOnly && isGuestCart" v-model="contact" type="email" autocomplete="email" class="input" :placeholder="$t('邮箱（订单通知与找回）')" />
-            <input v-if="!physicalOnly && (isGuestCart || trade.contactScope === 'all') && trade.contactRequired !== 'none'" v-model="contact" type="text" class="input" :placeholder="$t('联系方式 *（{0}）', [contactRequiredLabel(trade.contactRequired)])" style="max-width: 170px;" />
+          <PurchaseLoginPrompt v-if="loginRequired" />
+          <div v-else-if="tradeLoaded" class="cart-checkout-fields">
+            <CheckoutContactFields ref="contactFields" v-model:password="queryPwd" v-model:contact="contact"
+              :trade="trade" :guest="isGuestCart" :physical-only="physicalOnly" :mixed="mixedCart" compact />
             <input v-model="couponCode" type="text" class="input" :placeholder="$t('优惠券码（选填）')" style="max-width: 150px;" />
             <template v-if="isGuestCart && captchaCfg.order">
               <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
@@ -89,7 +89,7 @@
         </div>
 
         <!-- 必填控件收集 -->
-        <div v-if="controlsNeeded.length && showControls" class="cart-controls">
+        <div v-if="controlsNeeded.length && showControls && !loginRequired" class="cart-controls">
           <h3 class="cart-controls-title">{{ $t('核对下单资料') }}</h3>
           <div v-for="g in controlsNeeded" :key="g.key" class="cart-controls-group">
             <div class="cart-controls-name">{{ g.name }}</div>
@@ -102,13 +102,15 @@
       </template>
     </template>
   </div>
- <ShippingCheckout ref="shippingCheckout" />
+ <ShippingCheckout ref="shippingCheckout" @login-required="loginRejected = true" />
 </template>
 
 <script setup lang="ts">
 import { purchaseError } from '@/api/purchase-error';
 import { uiText, t as $t } from '@/i18n';
 
+import CheckoutContactFields from '@/components/CheckoutContactFields.vue';
+import PurchaseLoginPrompt from '@/components/PurchaseLoginPrompt.vue';
 import ShippingCheckout from "@/components/ShippingCheckout.vue";
 const shippingCheckout=ref<InstanceType<typeof ShippingCheckout>>();
 import OrderFields from '@/components/OrderFields.vue';
@@ -117,7 +119,7 @@ const flash=useFlashOffers();
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { createOrder, getProduct, updateCart, rememberOrderPassword, fetchTradeConfig, contactRequiredLabel, contactValid, type CartItem, type ProductControl, type TradeConfig } from '@/api';
+import { createOrder, getProduct, updateCart, rememberOrderPassword, fetchTradeConfig, type CartItem, type ProductControl, type TradeConfig } from '@/api';
 import { formatMoney } from '@/api/client';
 import { loadCart, updateGuestQty, removeCartItem, clearPurchased, cartEnabled, cartSettingLoaded, cartSettingError, refreshCartSetting } from '@/cart';
 import { NO_IMAGE, onImgError } from '@/no-image';
@@ -141,7 +143,11 @@ watch(cartEnabled, enabled => { if (enabled) load(); });
 const isGuestCart = ref(false);
 const couponCode = ref('');
 const contact = ref('');
-const trade = ref<TradeConfig>({ queryPasswordRequired: true, contactRequired: 'any' });
+const trade = ref<TradeConfig>({ guestCheckout: true, queryPasswordRequired: true, contactRequired: 'any' });
+const tradeLoaded = ref(false);
+const loginRejected = ref(false);
+const loginRequired = computed(() => loginRejected.value || (isGuestCart.value && !trade.value.guestCheckout));
+const contactFields = ref<InstanceType<typeof CheckoutContactFields>>();
 const captchaCfg = ref<CaptchaConfig>({ login: false, register: true, order: false, reset: true });
 const captchaId = ref('');
 const captchaCode = ref('');
@@ -157,6 +163,7 @@ const allSelected = computed(() => validItems.value.length > 0 && selected.value
 const selectedItems = computed(() => validItems.value.filter((i) => selected.value.includes(i.id)));
 const productProperties = ref<Record<number,string>>({});
 const physicalOnly = computed(() => selectedItems.value.length > 0 && selectedItems.value.every(i => productProperties.value[i.product_id] === 'physical'));
+const mixedCart = computed(() => !physicalOnly.value && selectedItems.value.some(i => productProperties.value[i.product_id] === 'physical'));
 function itemPrice(item: CartItem) { return flash.price(cartPriceCents(item.price_cents), item.flash_sale); }
 const hasDynamicCard = computed(() => selectedItems.value.some(i => i.card_purchase?.dynamic_quote));
 const checkoutNeedsQuote = ref(false);
@@ -166,10 +173,10 @@ const controlsComplete = computed(() =>
 );
 
 onMounted(async () => {
-  await load();
-  const [tc, cc] = await Promise.all([fetchTradeConfig(), fetchCaptchaConfig()]);
+  const [tc, cc] = await Promise.all([fetchTradeConfig(), fetchCaptchaConfig(), load()]);
   trade.value = tc;
   captchaCfg.value = cc;
+  tradeLoaded.value = true;
 });
 
 async function load() {
@@ -222,22 +229,7 @@ async function remove(id: number) {
 // 结算：先收必填控件（有则展开表单），后下单
 async function checkout() {
   if (!(await refreshCartSetting(true))) return;
-  // 交易设置校验（与后端同口径：查询密码强制 + 游客联系方式）
-  if (!physicalOnly.value && trade.value.queryPasswordRequired && queryPwd.value.trim().length < 4) {
-    alert($t("请设置查询密码（取货用，至少 4 位）"));
-    return;
-  }
-  if (physicalOnly.value && isGuestCart.value && !contactValid(contact.value.trim(), 'email')) { alert($t('请填写有效邮箱，用于订单通知与找回')); return; }
-  if (!physicalOnly.value && (isGuestCart.value || trade.value.contactScope === 'all') && trade.value.contactRequired !== 'none') {
-    if (!contact.value.trim()) {
-      alert($t("请填写联系方式（{0}），用于订单查询与售后", [contactRequiredLabel(trade.value.contactRequired)]));
-      return;
-    }
-    if (!contactValid(contact.value, trade.value.contactRequired)) {
-      alert($t("联系方式格式不符（需要{0}）", [contactRequiredLabel(trade.value.contactRequired)]));
-      return;
-    }
-  }
+  if (loginRequired.value || !contactFields.value?.validate()) return;
   showControls.value = false;
   controlsNeeded.value = [];
   controlAnswers.value = {};
@@ -265,7 +257,7 @@ async function checkout() {
 const checkoutCountries=ref<string[]|null>(null);
 const checkoutError = ref('');
 async function doCheckout() {
-  if (checkingOut.value) return;
+  if (checkingOut.value || loginRequired.value || !contactFields.value?.validate()) return;
   checkoutError.value = '';
   if (isGuestCart.value && captchaCfg.value.order && !captchaCode.value) {
     alert($t('请先完成安全验证'));
@@ -274,10 +266,6 @@ async function doCheckout() {
   checkingOut.value = true;
   try {
     if (!(await refreshCartSetting(true))) return;
-    if (!physicalOnly.value && checkoutCountries.value !== null && isGuestCart.value && queryPwd.value.trim().length < 4) {
-      alert($t("游客购买实体商品须设置至少4位查询密码"));
-      return;
-    }
     const purchasedIds = selectedItems.value.map(i => i.id);
     const input = {
       items: selectedItems.value.map((i) => ({ product_id: i.product_id, sku_id: i.sku_id || undefined, quantity: i.quantity, control_answers:controlAnswers.value[`${i.product_id}:${i.sku_id || 0}`] })),
@@ -288,9 +276,10 @@ async function doCheckout() {
       captcha_code: (isGuestCart.value && captchaCfg.value.order) ? captchaCode.value : undefined,
       contact: contact.value.trim() || undefined,
     };
-    const { data, error, reason } = checkoutCountries.value !== null || checkoutNeedsQuote.value
-      ? { data: await shippingCheckout.value!.open(input, checkoutCountries.value === null ? undefined : checkoutCountries.value), error: null, reason: undefined }
+    const { data, error, reason, status } = checkoutCountries.value !== null || checkoutNeedsQuote.value
+      ? { data: await shippingCheckout.value!.open(input, checkoutCountries.value === null ? undefined : checkoutCountries.value), error: null, reason: undefined, status: undefined }
       : await createOrder(input);
+    if (status === 401) { loginRejected.value = true; return; }
     if (!data && !error) { captchaRef.value?.refresh(); return; }
     if (error || !data) {
       captchaRef.value?.refresh();

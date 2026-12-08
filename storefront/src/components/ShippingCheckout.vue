@@ -15,6 +15,8 @@ import {
 } from "../../../packages/shipping";
 import { newRequestId } from "../../../packages/request-id";
 import CaptchaInput from './CaptchaInput.vue';
+import PurchaseLoginPrompt from './PurchaseLoginPrompt.vue';
+const emit = defineEmits<{ loginRequired: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const address = reactive(emptyAddress());
 const regions = ref<RegionData>({});
@@ -24,6 +26,7 @@ const needsShipping = ref(true);
 const uncertain = ref(false);
 const busy = ref(false);
 const error = ref("");
+const loginRequired = ref(false);
 const quote = ref<CreateOrderReply>();
 const verificationOpen = ref(false);
 const verificationNeeded = ref(false);
@@ -70,6 +73,7 @@ async function open(
   verificationOpen.value = true;
   needsShipping.value = deliveryCountries !== undefined;
   uncertain.value = false;
+  loginRequired.value = false;
   allowed.value = deliveryCountries || [];
   error.value = "";
   quote.value = undefined;
@@ -108,7 +112,7 @@ function close(result: CreateOrderReply | null = null) {
   finish = undefined;
 }
 async function submit() {
-  if (!body.value || busy.value) return;
+  if (!body.value || busy.value || loginRequired.value) return;
   attempted = true;
   fieldErrors.value = needsShipping.value ? validateAddress(address, regions.value) : {};
   if (Object.keys(fieldErrors.value).length) {
@@ -124,6 +128,11 @@ async function submit() {
     if (!quote.value) {
       const r = await quoteOrder(input);
       busy.value = false;
+      if (r.status === 401) {
+        loginRequired.value = true;
+        emit('loginRequired');
+        return;
+      }
       if (r.error) {
         error.value = r.error;
         return;
@@ -177,6 +186,12 @@ async function submit() {
     retryKey.value = key;
     const r = await createOrder({ ...input, quote_key: quote.value.quote_key }, key);
     busy.value = false;
+    if (r.status === 401) {
+      uncertain.value = false;
+      loginRequired.value = true;
+      emit('loginRequired');
+      return;
+    }
     if (r.error) {
       error.value = r.error;
       if (!/^captcha\.(REQUIRED|INVALID|UNAVAILABLE)$/.test(r.reason || '') && (r.status === undefined || r.status >= 500)) uncertain.value = true;
@@ -284,7 +299,8 @@ defineExpose({ open });
         <label>{{ $t('安全验证') }}</label>
         <CaptchaInput ref="captchaRef" @update:code="verificationCode = $event" @update:captcha-id="verificationId = $event" />
       </div>
-      <button class="btn btn-primary shipping-submit" :disabled="busy || (needsShipping && !countries.length)">
+      <PurchaseLoginPrompt v-if="loginRequired" />
+      <button v-else class="btn btn-primary shipping-submit" :disabled="busy || (needsShipping && !countries.length)">
         {{ busy ? $t('正在处理…') : uncertain ? $t('确认原下单结果') : quote ? (needsShipping ? $t('确认地址及金额，创建订单') : $t('确认金额，创建订单')) : (needsShipping ? $t('核算商品金额及运费') : $t('核算实际总价')) }}
       </button>
     </form>

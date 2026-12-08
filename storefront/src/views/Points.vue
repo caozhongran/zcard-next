@@ -17,6 +17,7 @@
       <div class="muted" style="margin-top: 8px;">{{ $t('积分来源：充值赠送 / 消费累积（') }}{{ level.current?.points_rule_json || $t('规则待配置') }}{{ $t('）；登录后可用积分兑换下方商品') }}</div>
     </div>
 
+    <PurchaseLoginPrompt v-if="loginRejected" />
     <div class="grid">
       <div v-for="p in products" :key="p.id" class="card">
         <router-link :to="`/product/${p.id}`">
@@ -31,7 +32,7 @@
         <div style="margin: 8px 0; color: #4338ca; font-weight: 700;">
           {{ p.points_required }} {{ $t('积分') }} </div>
         <div class="muted" style="margin-bottom: 8px;">{{ stockLabel(p) }}</div>
-        <button class="btn" :disabled="exchanging === p.id || soldOut(p)" @click="exchange(p)">
+        <button v-if="!loginRejected" class="btn" :disabled="exchanging === p.id || soldOut(p)" @click="exchange(p)">
           {{ exchanging === p.id ? $t('兑换中…') : p.stock < -1 ? $t('库存待确认') : soldOut(p) ? $t('已兑完') : $t('积分兑换') }}
         </button>
       </div>
@@ -49,6 +50,7 @@ import { useRouter } from 'vue-router';
 import { listProducts, getMyLevel, getProduct, createOrder, type Product, type MyLevelReply } from '@/api';
 import { getToken } from '@/api/client';
 import MemberTabs from '@/components/MemberTabs.vue';
+import PurchaseLoginPrompt from '@/components/PurchaseLoginPrompt.vue';
 import { NO_IMAGE, onImgError } from '@/no-image';
 import { fetchSiteSeo, applySeo } from '@/seo';
 
@@ -58,6 +60,7 @@ const level = ref<MyLevelReply | null>(null);
 const loaded = ref(false);
 const error = ref('');
 const exchanging = ref<number>(0);
+const loginRejected = ref(false);
 let exchangeRequest = 0;
 onUnmounted(() => { exchangeRequest++; });
 
@@ -126,12 +129,13 @@ async function exchange(p: Product) {
     return;
   }
   exchanging.value = p.id;
-  const { data, error: err } = await createOrder({
+  const { data, error: err, status } = await createOrder({
     items: [{ product_id: p.id, quantity: 1 }],
     use_points: true,
     query_password: qp,
   });
   exchanging.value = 0;
+  if (status === 401) { loginRejected.value = true; return; }
   if (err || !data) {
     alert(err || $t("兑换失败（积分不足？）"));
     return;

@@ -188,6 +188,9 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 	if prev, e := uc.ReplayOrder(ctx, in); e != nil || prev != nil {
 		return prev, e
 	}
+	if err := uc.checkCheckoutLogin(ctx, in); err != nil {
+		return nil, err
+	}
 	// 插件门禁会话必须先于任何商品行锁取得；会话持有运行时租约直到事务结束。
 	var pluginSession pluginport.PurchaseSession
 	if uc.PluginGate != nil {
@@ -436,14 +439,8 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 			}
 		}
 
-		// ：积分兑换前置（登录 + 引擎装配；游客/未装配直接拒绝不建单）
-		if in.UsePoints {
-			if in.UserID == 0 {
-				return fmt.Errorf("order.POINTS_LOGIN_REQUIRED")
-			}
-			if uc.Points == nil {
-				return fmt.Errorf("order.POINTS_UNAVAILABLE")
-			}
+		if in.UsePoints && uc.Points == nil {
+			return fmt.Errorf("order.POINTS_UNAVAILABLE")
 		}
 
 		// 1) 锁卡（库存不足整批回滚）。上游代发商品跳过本地锁卡——卡密在
@@ -1353,6 +1350,25 @@ func isDigitStr(s string) bool {
 		}
 	}
 	return true
+}
+
+func (uc *OrderUsecase) checkCheckoutLogin(ctx context.Context, in CreateOrderInput) error {
+	if in.UserID != 0 {
+		return nil
+	}
+	if in.UsePoints {
+		return fmt.Errorf("order.POINTS_LOGIN_REQUIRED")
+	}
+	if in.SMSQuoteID != "" {
+		return fmt.Errorf("LOGIN_REQUIRED")
+	}
+	if uc.Settings != nil {
+		raw, err := uc.Settings.GetJSON(ctx, "trade", "guest_checkout")
+		if err == nil && strings.TrimSpace(string(raw)) == "false" {
+			return fmt.Errorf("LOGIN_REQUIRED")
+		}
+	}
+	return nil
 }
 
 // validateTradeRequirements 交易设置下单校验（settings.trade）：

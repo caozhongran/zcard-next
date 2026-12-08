@@ -4,7 +4,7 @@ services:
   zcard:
     build:
       context: ..
-      dockerfile: deploy/Dockerfile
+      dockerfile: deploy/Dockerfile.99-server
     restart: unless-stopped
     ports:
       - "${ZCARD_BIND:-0.0.0.0}:${ZCARD_PORT:-8099}:8000"

@@ -1,0 +1,49 @@
+# 99-server Dockerfile (replaces gcr.io distroless with alpine + GOPROXY for China network)
+FROM node:22-alpine AS version
+ARG VERSION=auto
+WORKDIR /version
+COPY server/CHANGELOG.json ./CHANGELOG.json
+RUN node -e 'const fs=require("fs"); const v=JSON.parse(fs.readFileSync("CHANGELOG.json"))[0]?.version; if(!/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(v)) throw Error("Invalid source release version"); const requested=process.env.VERSION; if(requested && !["auto","dev",v].includes(requested)) throw Error("VERSION must match source CHANGELOG: " + v); fs.writeFileSync("version",v)'
+
+FROM node:22-alpine AS frontend
+WORKDIR /fe
+RUN corepack enable
+RUN npm config set registry https://registry.npmmirror.com
+COPY storefront/package.json storefront/pnpm-lock.yaml storefront/pnpm-workspace.yaml ./storefront/
+RUN cd storefront && pnpm config set registry https://registry.npmmirror.com && pnpm install --frozen-lockfile
+COPY packages/ ./packages/
+COPY storefront/ ./storefront/
+RUN cd storefront && pnpm build
+COPY admin/ ./admin/
+RUN cd admin && pnpm config set registry https://registry.npmmirror.com && pnpm install --frozen-lockfile && pnpm build
+
+FROM golang:1.26-alpine AS builder
+WORKDIR /src
+ENV GOPROXY=https://goproxy.cn,direct
+COPY server/go.mod server/go.sum ./
+RUN go mod download
+COPY server/ ./
+COPY --from=frontend /fe/storefront/dist ./web/storefront
+COPY --from=frontend /fe/admin/dist ./web/admin
+COPY --from=version /version/version /build-version
+RUN VERSION="$(cat /build-version)" && MARKET_LDFLAGS="" && \
+    if [ -f configs/official-market-profile.json ]; then \
+      MARKET_LDFLAGS="$(ZCARD_MARKET_PROFILE=configs/official-market-profile.json CGO_ENABLED=0 go run ./tools/official-market -print-ldflags)"; \
+    fi && \
+    CGO_ENABLED=0 go build -trimpath -tags fullstack \
+    -ldflags "-s -w -X main.Version=${VERSION} ${MARKET_LDFLAGS}" -o /out/zcard ./cmd/zcard
+RUN mkdir -p /runtime/configs /runtime/data /runtime/backups
+
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates tzdata && \
+    addgroup -g 65532 -S nonroot && \
+    adduser -u 65532 -S -G nonroot nonroot
+COPY --from=builder /out/zcard /zcard
+COPY --from=builder --chown=65532:65532 /runtime/ /app/
+WORKDIR /app
+ENV ZCARD_CONTAINER=1
+VOLUME ["/app"]
+EXPOSE 8000
+USER 65532:65532
+ENTRYPOINT ["/zcard"]
+CMD ["serve", "-conf", "/app/configs"]

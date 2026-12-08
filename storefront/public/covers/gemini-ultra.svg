@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800" role="img" aria-labelledby="title subtitle" xml:lang="zh-CN">
+  <title id="title">Gemini ULTRA 20x</title>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#291c57"/>
+      <stop offset=".51" stop-color="#4d40a5"/>
+      <stop offset="1" stop-color="#171640"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".77" cy=".21" r=".56">
+      <stop stop-color="#ad90ff" stop-opacity=".33"/>
+      <stop offset="1" stop-color="#ad90ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x2="1" y2="1">
+      <stop stop-color="#e1d0ff"/>
+      <stop offset="1" stop-color="#ad90ff"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="800" fill="url(#background)"/>
+  <rect width="800" height="800" fill="url(#glow)"/>
+  <rect x="35" y="35" width="730" height="730" rx="22" fill="none" stroke="#e1d0ff" stroke-opacity=".18" stroke-width="2"/>
+  <g transform="translate(603 185)" stroke="url(#accent)">
+    <path d="M0-158 158 0 0 158-158 0Z M0-128 128 0 0 128-128 0Z" fill="none" stroke-width="2" opacity=".35"/>
+    <path d="M0-103C15-34 34-15 103 0 34 15 15 34 0 103-15 34-34 15-103 0-34-15-15-34 0-103Z" fill="url(#accent)" stroke="none" opacity=".85"/>
+    <path d="M124-103Q130-78 155-72 130-66 124-41 118-66 93-72 118-78 124-103Z" fill="url(#accent)" stroke="none" opacity=".8"/>
+  </g>
+
+  <g font-family="system-ui, 'Segoe UI', Arial, sans-serif">
+    <rect x="76" y="345" width="254" height="66" rx="14" fill="#e1d0ff"/>
+    <text x="203" y="390" text-anchor="middle" fill="#23154b" font-size="34" font-weight="800" letter-spacing="1">ULTRA 20x</text>
+    <text x="72" y="545" fill="#fff" font-size="131" font-weight="750" letter-spacing="-5">Gemini</text>
+  </g>
+  <path d="M76 587H724" stroke="#e1d0ff" stroke-opacity=".38" stroke-width="2"/>
+  <text id="subtitle" x="76" y="657" fill="#fff" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'DengXian', sans-serif" font-size="48" font-weight="600">家庭组席位 · 独立隔离</text>
+</svg>
